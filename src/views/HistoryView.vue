@@ -209,7 +209,8 @@ const viewSignal = async (signal) => {
       }
     }
 
-    signalStore.setCurrentSignal(fullSignal)
+    // 同步写入 uploadedSignals + currentSignal，避免可视化页仅按列表查找时出现空白
+    signalStore.addSignal(fullSignal)
     router.push('/dashboard/visualization')
   } catch (error) {
     console.error('加载失败:', error)

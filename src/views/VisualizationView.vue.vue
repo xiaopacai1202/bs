@@ -267,7 +267,13 @@ let histogramChart = null
 // 当前选中的信号
 const currentSignal = computed(() => {
   if (!selectedSignalId.value) return null
-  return signalStore.uploadedSignals.find(s => s.id === selectedSignalId.value) || null
+  const fromList = signalStore.uploadedSignals.find(s => s.id === selectedSignalId.value)
+  if (fromList) return fromList
+  // 兜底：历史页进入时，currentSignal 可能已有完整 data，但列表尚未同步
+  if (signalStore.currentSignal?.id === selectedSignalId.value) {
+    return signalStore.currentSignal
+  }
+  return null
 })
 
 // 【关键】当前选中文件的数据（支持多文件切换）
