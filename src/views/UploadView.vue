@@ -9,7 +9,6 @@
     <div class="upload-main">
       <div class="upload-section">
         <SignalUpload
-          @upload-success="handleUploadSuccess"
           @process-start="handleProcessStart"
           @process-complete="handleProcessComplete"
         />
@@ -44,14 +43,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-// import { Document } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { useSignalStore } from '../store'
+import { ref } from 'vue'
 import SignalUpload from '../components/SignalUpload.vue'
 
-const signalStore = useSignalStore()
-// const emit = defineEmits(['upload-success', 'process-start', 'process-complete'])
 const processing = ref(false)
 const processingProgress = ref(0)
 const processingStatus = ref('')
@@ -59,26 +53,15 @@ const currentStep = ref('')
 const estimatedTime = ref('')
 const processingStatusText = ref('')
 const processingStartTime = ref(null)
-const activeSignalId = ref(null)
 
-// const recentSignals = computed(() => {
-//   return signalStore.uploadedSignals.slice(0, 10)
-// })
-
-const handleUploadSuccess = (signal) => {
-  activeSignalId.value = signal.id
-  ElMessage.success(`文件"${signal.filename}"上传成功`)
-}
-
-const handleProcessStart = (file) => {
+const handleProcessStart = () => {
   processing.value = true
   processingStartTime.value = new Date()
   currentStep.value = '正在处理...'
   processingStatusText.value = '进行中'
-  // 不再模拟进度，等待真实的 process-complete 事件
 }
-// 添加 handleProcessComplete
-const handleProcessComplete = (result) => {
+
+const handleProcessComplete = () => {
   processingProgress.value = 100
   processingStatus.value = 'success'
   processingStatusText.value = '完成'
@@ -109,37 +92,6 @@ const formatDateTime = (dateString) => {
   if (!dateString) return ''
   return new Date(dateString).toLocaleString()
 }
-
-// const formatRelativeTime = (dateString) => {
-//   if (!dateString) return ''
-
-//   const date = new Date(dateString)
-//   const now = new Date()
-//   const diffMs = now - date
-//   const diffMins = Math.floor(diffMs / 60000)
-//   const diffHours = Math.floor(diffMs / 3600000)
-//   const diffDays = Math.floor(diffMs / 86400000)
-
-//   if (diffMins < 1) {
-//     return '刚刚'
-//   } else if (diffMins < 60) {
-//     return `${diffMins}分钟前`
-//   } else if (diffHours < 24) {
-//     return `${diffHours}小时前`
-//   } else if (diffDays < 7) {
-//     return `${diffDays}天前`
-//   } else {
-//     return date.toLocaleDateString()
-//   }
-// }
-
-onMounted(() => {
-  // 加载最近上传记录
-  if (signalStore.uploadedSignals.length > 0) {
-    activeSignalId.value = signalStore.uploadedSignals[0].id
-    signalStore.currentSignal = signalStore.uploadedSignals[0]
-  }
-})
 </script>
 
 <style scoped>
@@ -191,88 +143,5 @@ onMounted(() => {
 
 .processing-details {
   margin-top: 20px;
-}
-
-.recent-uploads {
-  height: 100%;
-}
-
-.upload-list {
-  max-height: 600px;
-  overflow-y: auto;
-}
-
-.upload-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 15px;
-  margin-bottom: 8px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.upload-item:hover {
-  background-color: var(--el-fill-color-light);
-  border-color: var(--el-color-primary-light-7);
-}
-
-.upload-item.active {
-  background-color: var(--el-color-primary-light-9);
-  border-color: var(--el-color-primary);
-}
-
-.file-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-}
-
-.file-info .filename {
-  font-size: 14px;
-  color: var(--el-text-color-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 150px;
-}
-
-.upload-time {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  margin-right: 10px;
-}
-
-.empty-list {
-  text-align: center;
-  padding: 40px 0;
-}
-
-@media (max-width: 768px) {
-  .chart-display {
-    margin: 10px 0;
-  }
-
-  .chart-header {
-    padding: 12px;
-  }
-
-  .chart-container {
-    height: 300px !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .chart-container {
-    height: 250px !important;
-  }
-
-  .chart-footer {
-    flex-direction: column;
-    gap: 10px;
-  }
 }
 </style>

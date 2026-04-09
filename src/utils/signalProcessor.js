@@ -9,8 +9,6 @@ export const parseIQFile = (file) => {
         let rawData = []
         let format = ''
 
-        console.log(`开始解析文件: ${file.name}, 类型: ${fileName.endsWith('.bin') ? 'binary' : 'text'}`)
-
         if (fileName.endsWith('.bin')) {
           rawData = parseBinaryData(event.target.result, fileName)
           format = 'binary'
@@ -30,8 +28,6 @@ export const parseIQFile = (file) => {
         if (!validation.valid) {
           throw new Error(`数据格式错误: ${validation.reason}\n前100字符预览: ${validation.preview}`)
         }
-
-        console.log(`解析成功: 共 ${rawData.length} 个采样点, 格式: ${format}`)
 
         // 数据预处理：分帧（每帧128点）和幅度归一化
         const processedData = preprocessData(rawData)

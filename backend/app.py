@@ -184,27 +184,6 @@ def db_delete_signal(signal_id):
     conn.commit()
     conn.close()
 
-def db_list_signals(user_id=None, page=1, page_size=20):
-    conn = get_db()
-    cursor = conn.cursor()
-    
-    if user_id:
-        cursor.execute('SELECT * FROM signals WHERE user_id = ? ORDER BY upload_time DESC LIMIT ? OFFSET ?',
-                      (user_id, page_size, (page-1)*page_size))
-    else:
-        cursor.execute('SELECT * FROM signals ORDER BY upload_time DESC LIMIT ? OFFSET ?',
-                      (page_size, (page-1)*page_size))
-    
-    rows = cursor.fetchall()
-    conn.close()
-    
-    signals = []
-    for row in rows:
-        data = dict(row)
-        data['stats'] = json.loads(data['stats']) if data['stats'] else {}
-        signals.append(data)
-    return signals
-
 def db_add_result(result_data):
     conn = get_db()
     cursor = conn.cursor()
@@ -233,36 +212,6 @@ def db_get_result(result_id):
         data['details'] = json.loads(data['details']) if data['details'] else {}
         return data
     return None
-def db_list_results(user_id=None, signal_ids=None):
-    """获取识别结果列表"""
-    conn = get_db()
-    cursor = conn.cursor()
-    
-    if signal_ids:
-        # 根据信号ID列表查询（用于前端批量获取当前用户的结果）
-        placeholders = ','.join('?' * len(signal_ids))
-        cursor.execute(f'''
-            SELECT * FROM results 
-            WHERE signal_id IN ({placeholders}) 
-            ORDER BY process_time DESC
-        ''', signal_ids)
-    else:
-        cursor.execute('SELECT * FROM results ORDER BY process_time DESC LIMIT 100')
-    
-    rows = cursor.fetchall()
-    conn.close()
-    
-    results = []
-    for row in rows:
-        data = dict(row)
-        data['probs'] = json.loads(data['probs']) if data['probs'] else []
-        data['details'] = json.loads(data['details']) if data['details'] else {}
-        data['signalId'] = data['signal_id']
-        data['modulationType'] = data['modulation_type']
-        data['processTime'] = data['process_time']
-        data['processingTime'] = data['processing_time']
-        results.append(data)
-    return results
 def db_delete_results_by_signal(signal_id):
     conn = get_db()
     cursor = conn.cursor()

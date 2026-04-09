@@ -541,25 +541,17 @@ const exportChart = (type) => {
 }
 
 onMounted(() => {
-  console.log('可视化页面加载')
-  console.log('currentSignal:', signalStore.currentSignal)
-
   // 【关键】自动选中 currentSignal
   if (signalStore.currentSignal?.id) {
     selectedSignalId.value = signalStore.currentSignal.id
 
     // 如果有 data，立即初始化图表
     if (signalStore.currentSignal.data?.frames?.length > 0) {
-      console.log('检测到 IQ 数据，初始化图表')
       nextTick(() => {
         initCharts()
         updateCharts()
       })
-    } else {
-      console.warn('currentSignal 没有 IQ 数据')
     }
-  } else {
-    console.warn('没有 currentSignal')
   }
 
   window.addEventListener('resize', () => {

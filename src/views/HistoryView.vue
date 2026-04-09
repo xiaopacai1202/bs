@@ -9,14 +9,14 @@
     </div>
 
     <div class="glass-card history-card fly-in-item delay-1">
-      <div class="card-header">
-        <h3>上传历史</h3>
-        <div class="header-actions">
-          <button class="btn-secondary" @click="refreshHistory" :disabled="loading">
+      <div class="section-toolbar">
+        <h3 class="section-toolbar-title">上传历史</h3>
+        <div class="section-toolbar-actions">
+          <button class="section-toolbar-btn" @click="refreshHistory" :disabled="loading">
             <el-icon><Refresh /></el-icon>
             <span>刷新</span>
           </button>
-          <button class="btn-secondary" @click="exportHistory" v-if="historyList.length > 0">
+          <button class="section-toolbar-btn" @click="exportHistory" v-if="historyList.length > 0">
             <el-icon><Download /></el-icon>
             <span>导出</span>
           </button>
@@ -292,53 +292,6 @@ onMounted(() => {
 
 .history-card {
   padding: 32px;
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.card-header h3 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.btn-secondary {
-  height: 36px;
-  padding: 0 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 10px;
-  border: 1px solid rgba(143, 163, 181, 0.35);
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--text-primary);
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-secondary:hover:not(:disabled) {
-  border-color: var(--morandi-blue);
-  color: var(--morandi-blue);
-  background: rgba(143, 163, 181, 0.08);
-}
-
-.btn-secondary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .status-tag {

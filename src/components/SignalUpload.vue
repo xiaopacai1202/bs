@@ -245,14 +245,8 @@ const handleUploadProgress = (event) => {
 }
 
 const handleProcess = async () => {
-  console.log('=== handleProcess 被调用 ===', new Date().toISOString())
-  console.log('processing 状态:', processing.value)
-  console.log('fileList 长度:', fileList.value.length)
-  console.log('fileList 内容:', fileList.value.map(f => ({ name: f.name, uid: f.uid })))
-
   // 如果正在处理中，直接返回（防止重复执行）
   if (processing.value) {
-    console.warn('已有任务在处理中，跳过')
     return
   }
   if (totalFrames.value === 0) {
@@ -366,8 +360,6 @@ const handleProcess = async () => {
       }
     }
 
-    console.log('设置 currentSignal:', mergedSignal)
-
     // 同步写入 uploadedSignals + currentSignal，保证可视化页可通过 id 找到该信号
     signalStore.addSignal(mergedSignal)
     // 保存结果到 store
@@ -375,7 +367,6 @@ const handleProcess = async () => {
 
     emit('process-complete', results)
     ElMessage.success(`✅ 识别完成: ${results.length} 个样本已保存`)
-    emit('process-complete')
     router.push('/dashboard/visualization')
   } catch (error) {
     console.error('批量识别错误:', error)
