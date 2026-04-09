@@ -67,9 +67,14 @@
         </el-table-column>
         <el-table-column label="识别结果" width="150">
           <template #default="scope">
-            <span v-if="scope.row.recognitionResult" class="mod-tag" :class="getModulationClass(scope.row.recognitionResult.modulationType)">
-              {{ scope.row.recognitionResult.modulationType }}
-            </span>
+            <el-button
+              v-if="scope.row.status === 'completed'"
+              link
+              type="primary"
+              @click="goToResults(scope.row)"
+            >
+              查看结果
+            </el-button>
             <span v-else class="text-muted">-</span>
           </template>
         </el-table-column>
@@ -143,11 +148,6 @@ const getStatusText = (status) => {
   return texts[status] || status
 }
 
-const getModulationClass = (modulation) => {
-  const classes = { BPSK: 'bpsk', QPSK: 'qpsk', '8PSK': 'psk8', '16QAM': 'qam16', '64QAM': 'qam64' }
-  return classes[modulation] || 'default'
-}
-
 const formatDateTime = (dateString) => {
   if (!dateString) return ''
   return new Date(dateString).toLocaleString()
@@ -219,6 +219,16 @@ const viewSignal = async (signal) => {
   }
 }
 
+const goToResults = (signal) => {
+  router.push({
+    path: '/dashboard/results',
+    query: {
+      signalId: signal.id,
+      filename: signal.filename
+    }
+  })
+}
+
 // HistoryView.vue - deleteSignal
 const deleteSignal = async (signal) => {
   try {
@@ -282,6 +292,53 @@ onMounted(() => {
 
 .history-card {
   padding: 32px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.card-header h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-secondary {
+  height: 36px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(143, 163, 181, 0.35);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--morandi-blue);
+  color: var(--morandi-blue);
+  background: rgba(143, 163, 181, 0.08);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .status-tag {

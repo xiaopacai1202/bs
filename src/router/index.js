@@ -42,7 +42,7 @@ const routes = [
       {
         path: 'visualization',
         name: 'Visualization',
-        component: () => import('../views/VisualizationView.vue'),
+        component: () => import('../views/VisualizationView.vue.vue'),
         meta: { title: '数据可视化', icon: 'DataAnalysis' }
       },
       {

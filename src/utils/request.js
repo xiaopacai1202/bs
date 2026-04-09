@@ -20,7 +20,11 @@ service.interceptors.request.use(
 
     // 添加自定义请求头
     config.headers['X-Requested-With'] = 'XMLHttpRequest'
-    config.headers['Content-Type'] = 'application/json'
+    // FormData 交给浏览器自动设置 multipart boundary，避免后端收不到文件
+    const isFormData = typeof FormData !== 'undefined' && config.data instanceof FormData
+    if (!isFormData && !config.headers['Content-Type']) {
+      config.headers['Content-Type'] = 'application/json'
+    }
 
     return config
   },

@@ -6,43 +6,40 @@
       <p>上传IQ数据文件进行自动调制识别</p>
     </div>
 
-    <el-row :gutter="20">
-      <el-col :span="16">
-        <div class="upload-section">
-          <SignalUpload
-            @upload-success="handleUploadSuccess"
-            @process-start="handleProcessStart"
-            @process-complete="handleProcessComplete"
-          />
-        </div>
+    <div class="upload-main">
+      <div class="upload-section">
+        <SignalUpload
+          @upload-success="handleUploadSuccess"
+          @process-start="handleProcessStart"
+          @process-complete="handleProcessComplete"
+        />
+      </div>
 
-        <div class="processing-section" v-if="processing">
-          <el-card>
-            <template #header>
-              <div class="processing-header">
-                <h3>信号处理中...</h3>
-                <el-progress
-                  :percentage="processingProgress"
-                  :status="processingStatus"
-                />
-              </div>
-            </template>
-
-            <div class="processing-details">
-              <el-descriptions :column="2" border>
-                <el-descriptions-item label="当前步骤">{{ currentStep }}</el-descriptions-item>
-                <el-descriptions-item label="预计剩余时间">{{ estimatedTime }}</el-descriptions-item>
-                <el-descriptions-item label="处理状态">{{ processingStatusText }}</el-descriptions-item>
-                <el-descriptions-item label="开始时间">
-                  {{ formatDateTime(processingStartTime) }}
-                </el-descriptions-item>
-              </el-descriptions>
+      <div class="processing-section" v-if="processing">
+        <el-card>
+          <template #header>
+            <div class="processing-header">
+              <h3>信号处理中...</h3>
+              <el-progress
+                :percentage="processingProgress"
+                :status="processingStatus"
+              />
             </div>
-          </el-card>
-        </div>
-      </el-col>
+          </template>
 
-    </el-row>
+          <div class="processing-details">
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="当前步骤">{{ currentStep }}</el-descriptions-item>
+              <el-descriptions-item label="预计剩余时间">{{ estimatedTime }}</el-descriptions-item>
+              <el-descriptions-item label="处理状态">{{ processingStatusText }}</el-descriptions-item>
+              <el-descriptions-item label="开始时间">
+                {{ formatDateTime(processingStartTime) }}
+              </el-descriptions-item>
+            </el-descriptions>
+          </div>
+        </el-card>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -154,6 +151,11 @@ onMounted(() => {
   z-index: 10;
 }
 
+.upload-main {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
 .view-header {
   margin-bottom: 30px;
 }
@@ -249,13 +251,6 @@ onMounted(() => {
   padding: 40px 0;
 }
 
-.el-row {
-  margin-bottom: 20px;
-}
-
-.el-col {
-  margin-bottom: 20px;
-}
 @media (max-width: 768px) {
   .chart-display {
     margin: 10px 0;

@@ -382,7 +382,8 @@ export const generateTimeDomainData = (iqData, maxPoints = 10000) => {
  */
 export const generateFrameTimeData = (frame, frameIndex = 0) => {
   if (!frame || frame.length === 0) return []
-  return frame.map((point, idx) => [frameIndex * 128 + idx, point.i, point.q])
+  // 单帧展示时横轴固定为当前帧内采样点(0~127)，切换到任意帧都占满窗口
+  return frame.map((point, idx) => [idx, point.i, point.q])
 }
 
 /**

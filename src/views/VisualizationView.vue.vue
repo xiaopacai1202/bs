@@ -314,7 +314,7 @@ const updateCharts = () => {
   if (!hasValidData.value) return
 
   const data = currentFileData.value
-  const frame = data.normalizedFrames[currentFrameIndex.value]
+  const frame = data.normalizedFrames?.[currentFrameIndex.value] || data.frames?.[currentFrameIndex.value]
   if (!frame) return
 
   // 时域图

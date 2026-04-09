@@ -280,12 +280,14 @@ const handleProcess = async () => {
       formData.append('userId', userStore.username)
 
       const uploadRes = await api.signal.uploadSignal(formData)
-      if (uploadRes.code === 200 && uploadRes.data) {
+      if (uploadRes?.code === 200 && uploadRes?.data) {
         uploadedFiles.push({
           id: uploadRes.data.signalId,
           filename: uploadRes.data.filename,
           parsedData: parsedFiles.value[file.name]
         })
+      } else {
+        throw new Error(`文件 ${file.name} 上传失败: ${uploadRes?.message || '未知错误'}`)
       }
     }
 
@@ -298,6 +300,8 @@ const handleProcess = async () => {
     // Step 2: 准备识别数据（合并所有帧）
     const allFrames = []
     const allLabels = []
+    const frameFilenames = []
+    const frameSignalIds = []
 
     uploadedFiles.forEach((file) => {
       file.parsedData.normalizedFrames.forEach((frame, frameIdx) => {
@@ -305,16 +309,22 @@ const handleProcess = async () => {
         const qChannel = frame.map(p => p.q)
         allFrames.push([iChannel, qChannel])
         allLabels.push(file.parsedData.labels[frameIdx] || ['Unknown', 0])
+        frameFilenames.push(file.filename)
+        frameSignalIds.push(file.id)
       })
     })
 
     const primarySignalId = uploadedFiles[0].id
+    const signalIds = uploadedFiles.map(file => file.id)
 
     // Step 3: 调用识别
     const res = await api.signal.recognizeModulation({
       signalId: primarySignalId,
+      signalIds,
       X: allFrames,
-      labels: allLabels
+      labels: allLabels,
+      frameFilenames,
+      frameSignalIds
     })
 
     // Step 4: 处理结果
@@ -322,18 +332,19 @@ const handleProcess = async () => {
     if (Array.isArray(res.labels) && Array.isArray(res.probs)) {
       results = res.labels.map((label, idx) => ({
         id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5),
-        signalId: primarySignalId,
+        signalId: frameSignalIds[idx] || primarySignalId,
         modulationType: label,
         confidence: Math.max(...(res.probs[idx] || [])),
         probs: res.probs[idx] || [],
         frameIndex: idx,
-        filename: `${uploadedFiles[0].filename} [帧${idx + 1}]`,
+        filename: frameFilenames[idx] || uploadedFiles[0].filename,
         processTime: new Date().toISOString()
       }))
     } else {
       throw new Error('识别结果格式异常')
     }
 
+    const mergedFrames = uploadedFiles.flatMap(f => f.parsedData.normalizedFrames || [])
     const mergedSignal = {
       id: primarySignalId,
       filename: uploadedFiles[0].filename,
@@ -343,10 +354,9 @@ const handleProcess = async () => {
 
       // 【关键】可视化需要的 IQ 数据
       data: {
-        frames: allFrames.map(frame =>
-          frame[0].map((_, idx) => ({ i: frame[0][idx], q: frame[1][idx] }))
-        ),
-        normalizedFrames: allFrames,
+        // VisualizationView 依赖 frame 元素结构为 { i, q }
+        frames: mergedFrames,
+        normalizedFrames: mergedFrames,
         rawData: uploadedFiles.flatMap(f => f.parsedData.rawData)
       },
       stats: {
@@ -358,8 +368,8 @@ const handleProcess = async () => {
 
     console.log('设置 currentSignal:', mergedSignal)
 
-    // 设置为当前信号，供可视化页面使用
-    signalStore.currentSignal = mergedSignal
+    // 同步写入 uploadedSignals + currentSignal，保证可视化页可通过 id 找到该信号
+    signalStore.addSignal(mergedSignal)
     // 保存结果到 store
     results.forEach(result => signalStore.addResult(result))
 

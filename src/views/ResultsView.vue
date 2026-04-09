@@ -28,6 +28,11 @@
         </div>
       </div>
 
+      <div v-if="activeSignalId" class="filter-tip">
+        <span>当前只显示信号：{{ activeFilename || activeSignalId }}</span>
+        <button class="btn-secondary" @click="clearFilter">清除筛选</button>
+      </div>
+
       <!-- 统计卡片 -->
       <div class="stats-row">
         <div class="glass-card stat-card fly-in-item delay-2">
@@ -44,7 +49,7 @@
 
       <!-- 表格 -->
       <el-table
-        :data="results"
+        :data="displayResults"
         style="width: 100%"
         v-loading="loading"
         stripe
@@ -104,23 +109,32 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Download, View } from '@element-plus/icons-vue' // 添加 View 图标
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import ResultDetail from '@/components/ResultDetail.vue' // 【关键】导入详情组件
 
 const loading = ref(false)
+const route = useRoute()
+const router = useRouter()
 const detailVisible = ref(false) // 详情弹窗显示状态
 const selectedResult = ref(null) // 当前选中的结果
 
 // 【关键修复】使用 ref 而不是错误的 ([])
 const results = ref([])
+const activeSignalId = computed(() => route.query.signalId || '')
+const activeFilename = computed(() => route.query.filename || '')
+const displayResults = computed(() => {
+  if (!activeSignalId.value) return results.value
+  return results.value.filter(r => r.signalId === activeSignalId.value)
+})
 
-const totalResults = computed(() => results.value?.length || 0)
+const totalResults = computed(() => displayResults.value?.length || 0)
 const averageConfidence = computed(() => {
-  if (!results.value || results.value.length === 0) return 0
-  const sum = results.value.reduce((acc, r) => acc + (r.confidence || 0), 0)
-  return Math.round((sum / results.value.length) * 100 * 100) / 100
+  if (!displayResults.value || displayResults.value.length === 0) return 0
+  const sum = displayResults.value.reduce((acc, r) => acc + (r.confidence || 0), 0)
+  return Math.round((sum / displayResults.value.length) * 100 * 100) / 100
 })
 
 const formatDateTime = (dateString) => {
@@ -155,12 +169,16 @@ const refreshResults = async () => {
 }
 
 const exportAllResults = () => {
-  if (!results.value || results.value.length === 0) {
+  if (!displayResults.value || displayResults.value.length === 0) {
     ElMessage.warning('没有可导出的数据')
     return
   }
   // CSV 导出逻辑...
   ElMessage.success('导出成功')
+}
+
+const clearFilter = () => {
+  router.push({ path: '/dashboard/results' })
 }
 
 onMounted(() => {
@@ -172,6 +190,57 @@ onMounted(() => {
 .results-view {
   max-width: 1400px;
   margin: 0 auto;
+}
+
+.results-card {
+  padding: 24px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.card-header h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-secondary {
+  height: 36px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(143, 163, 181, 0.35);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--morandi-blue);
+  color: var(--morandi-blue);
+  background: rgba(143, 163, 181, 0.08);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .stats-row {

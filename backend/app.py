@@ -471,11 +471,17 @@ def evaluate_signal():
         data = request.get_json() or {}
         X_list = data.get("X")
         label_list = data.get("labels", [])
-        signal_id = data.get("signalId")  # 【新增】接收前端传入的真实 signalId
+        frame_filenames = data.get("frameFilenames", [])
+        frame_signal_ids = data.get("frameSignalIds", [])
+        signal_ids = data.get("signalIds", [])
+        signal_id = data.get("signalId")  # 兼容旧前端
         
         if not X_list:
             return api_response(500, "缺少 X 数据")
         
+        if not signal_id and isinstance(signal_ids, list) and len(signal_ids) > 0:
+            signal_id = signal_ids[0]
+
         if not signal_id:
             return api_response(400, "缺少 signalId，请先上传文件")
         
@@ -486,14 +492,24 @@ def evaluate_signal():
         
         result = mock_evaluate(X_list, label_list)
         
-        # 【修改】使用传入的真实 signalId，循环保存每个帧的结果
+        # 逐帧保存结果，支持每帧归属不同 signalId（多文件批量识别）
         for idx, (label, probs) in enumerate(zip(result['labels'], result['probs'])):
             result_id = str(uuid.uuid4())
+            row_signal_id = (
+                frame_signal_ids[idx]
+                if isinstance(frame_signal_ids, list) and idx < len(frame_signal_ids) and frame_signal_ids[idx]
+                else signal_id
+            )
+            display_filename = (
+                frame_filenames[idx]
+                if isinstance(frame_filenames, list) and idx < len(frame_filenames) and frame_filenames[idx]
+                else signal['filename']
+            )
             
             result_data = {
                 'id': result_id,
-                'signalId': signal_id,  # 【关键】使用真实的信号ID
-                'filename': f"{signal['filename']}_帧{idx+1}",
+                'signalId': row_signal_id,
+                'filename': display_filename,
                 'modulationType': label,
                 'confidence': float(max(probs)),
                 'processingTime': f"{np.random.randint(100, 800)}ms",
@@ -507,8 +523,27 @@ def evaluate_signal():
                 }
             }
             db_add_result(result_data)
+
+        # 识别完成后更新所有参与识别的信号状态
+        ids_to_update = set()
+        ids_to_update.add(signal_id)
+        if isinstance(signal_ids, list):
+            for sid in signal_ids:
+                if sid:
+                    ids_to_update.add(sid)
+        if isinstance(frame_signal_ids, list):
+            for sid in frame_signal_ids:
+                if sid:
+                    ids_to_update.add(sid)
+
+        conn = get_db()
+        cursor = conn.cursor()
+        for sid in ids_to_update:
+            cursor.execute('UPDATE signals SET status = ? WHERE id = ?', ('completed', sid))
+        conn.commit()
+        conn.close()
         
-        print(f"【关联保存】信号 {signal_id[:8]}... 的 {len(result['labels'])} 个识别结果已保存")
+        print(f"【关联保存】已更新 {len(ids_to_update)} 个信号状态，保存 {len(result['labels'])} 个识别结果")
         return jsonify(result)
         
     except Exception as e:
