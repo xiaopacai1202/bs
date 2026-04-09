@@ -455,21 +455,33 @@ const computeFFT = (iqData) => {
 export const generateFrequencyData = (frame, sampleRate = 1e6) => {
   if (!frame || frame.length === 0) return []
 
-  const n = frame.length
-  if ((n & (n - 1)) !== 0) {
-    console.warn(`帧长度 ${n} 不是 2 的幂，FFT 可能不准确`)
-  }
+  // FFT 需要 2 的幂长度：自动截取到不超过输入长度的最大 2^k
+  const inputLength = frame.length
+  const n = 2 ** Math.floor(Math.log2(inputLength))
+  if (n < 2) return []
+
+  // 对时域数据加 Hann 窗，降低频谱泄漏
+  const fftInput = frame.slice(0, n).map((p, idx) => {
+    const w = 0.5 * (1 - Math.cos((2 * Math.PI * idx) / (n - 1)))
+    return {
+      i: p.i * w,
+      q: p.q * w
+    }
+  })
 
   try {
-    const spectrum = computeFFT(frame)
+    // 先做时域 FFT，再映射到频域坐标
+    const spectrum = computeFFT(fftInput)
     const freqResolution = sampleRate / n
 
-    const halfN = Math.floor(n / 2)
     const freqData = []
+    const halfN = Math.floor(n / 2)
 
-    for (let k = 0; k < halfN; k++) {
-      const frequency = (k * freqResolution) / 1000
-      freqData.push([frequency, spectrum[k]])
+    // 频谱中心化：[-Fs/2, Fs/2)
+    for (let k = 0; k < n; k++) {
+      const shiftedIdx = (k + halfN) % n
+      const frequency = ((k - halfN) * freqResolution) / 1000 // kHz
+      freqData.push([frequency, spectrum[shiftedIdx]])
     }
 
     return freqData
