@@ -29,7 +29,7 @@ export const parseIQFile = (file) => {
           throw new Error(`数据格式错误: ${validation.reason}\n前100字符预览: ${validation.preview}`)
         }
 
-        // 数据预处理：分帧（每帧128点）和幅度归一化
+        // 数据预处理：分帧（每帧128点），不做幅度归一化
         const processedData = preprocessData(rawData)
 
         // 计算统计信息
@@ -274,31 +274,17 @@ const validateIQDataDetailed = (iqData) => {
 }
 
 /**
- * 数据预处理：分帧和幅度归一化
+ * 数据预处理：仅分帧，不做幅度归一化（normalizedFrames 与原始帧数值一致，独立拷贝）
  */
 const preprocessData = (iqData, frameSize = 128) => {
   const frames = []
   const normalizedFrames = []
 
-  // 分帧
   for (let i = 0; i < iqData.length; i += frameSize) {
     const frame = iqData.slice(i, i + frameSize)
     if (frame.length === frameSize) {
       frames.push(frame)
-
-      // 幅度归一化：每帧独立归一化
-      const amplitudes = frame.map(p => Math.sqrt(p.i * p.i + p.q * p.q))
-      const maxAmp = Math.max(...amplitudes)
-
-      if (maxAmp > 0) {
-        const normalizedFrame = frame.map(p => ({
-          i: p.i / maxAmp,
-          q: p.q / maxAmp
-        }))
-        normalizedFrames.push(normalizedFrame)
-      } else {
-        normalizedFrames.push(frame)
-      }
+      normalizedFrames.push(frame.map(p => ({ i: p.i, q: p.q })))
     }
   }
 
