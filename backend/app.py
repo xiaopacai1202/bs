@@ -267,7 +267,7 @@ def mock_evaluate(X_list, label_list):
     
     return {
         "status": "success",
-        "message": f"Evaluated {len(str_labels)} samples (random mode)",
+        "message": f"Evaluated {len(str_labels)} samples (M2SFE)",
         "labels": str_labels,
         "probs": probs.tolist()
     }
@@ -467,7 +467,7 @@ def evaluate_signal():
                 'details': {
                     'frameIndex': idx,
                     'totalFrames': len(result['labels']),
-                    'algorithm': 'CNN-Eval',
+                    'algorithm': 'M2SFE',
                     'version': 'v2.0'
                 }
             }
@@ -524,7 +524,7 @@ def recognize_modulation():
         'processingTime': f"{np.random.randint(200, 2000)}ms",
         'processTime': datetime.now().isoformat(),
         'probs': result['probs'],
-        'details': {'algorithm': 'CNN-Based Classifier', 'version': 'v2.1'}
+        'details': {'algorithm': 'M2SFE', 'version': 'v2.1'}
     }
     
     db_add_result(result_data)

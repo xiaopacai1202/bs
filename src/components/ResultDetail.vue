@@ -29,49 +29,51 @@
       </div>
     </div>
 
-    <!-- 概率分布图表 -->
+    <!-- 概率分布图表（仅使用后端返回的 probs，不做前端模拟） -->
     <div class="prob-section">
       <h4 class="section-title">
         <el-icon><DataAnalysis /></el-icon>
         调制类型概率分布
       </h4>
 
-      <div ref="probChartRef" class="prob-chart"></div>
+      <template v-if="hasBackendProbs">
+        <div ref="probChartRef" class="prob-chart"></div>
 
-      <!-- 概率列表 -->
-      <div class="prob-list">
-        <div
-          v-for="(item, index) in sortedProbs"
-          :key="item.type"
-          class="prob-item"
-          :class="{
-            'top1': index === 0,
-            'top2': index === 1,
-            'top3': index === 2,
-            'predicted': item.type === result.modulationType
-          }"
-        >
-          <div class="prob-rank">{{ index + 1 }}</div>
-          <div class="prob-type">
-            <span class="type-tag" :class="getModulationClass(item.type)">{{ item.type }}</span>
-            <el-icon v-if="item.type === result.modulationType" class="check-icon"><Check /></el-icon>
+        <div class="prob-list">
+          <div
+            v-for="(item, index) in sortedProbs"
+            :key="item.type"
+            class="prob-item"
+            :class="{
+              'top1': index === 0,
+              'top2': index === 1,
+              'top3': index === 2,
+              'predicted': item.type === result.modulationType
+            }"
+          >
+            <div class="prob-rank">{{ index + 1 }}</div>
+            <div class="prob-type">
+              <span class="type-tag" :class="getModulationClass(item.type)">{{ item.type }}</span>
+              <el-icon v-if="item.type === result.modulationType" class="check-icon"><Check /></el-icon>
+            </div>
+            <div class="prob-bar-container">
+              <div
+                class="prob-bar"
+                :style="{
+                  width: (item.prob * 100) + '%',
+                  background: getBarColor(index, item.prob)
+                }"
+              ></div>
+            </div>
+            <div class="prob-value">{{ (item.prob * 100).toFixed(2) }}%</div>
           </div>
-          <div class="prob-bar-container">
-            <div
-              class="prob-bar"
-              :style="{
-                width: (item.prob * 100) + '%',
-                background: getBarColor(index, item.prob)
-              }"
-            ></div>
-          </div>
-          <div class="prob-value">{{ (item.prob * 100).toFixed(2) }}%</div>
         </div>
-      </div>
+      </template>
+      <el-empty v-else description="后端未返回概率向量，无法绘制分布图（请检查识别接口是否写入 probs）" :image-size="80" />
     </div>
 
     <!-- 详细指标 -->
-    <div class="metrics-grid">
+    <div class="metrics-grid" v-if="hasBackendProbs">
       <div class="metric-card" v-for="(metric, idx) in metrics" :key="idx">
         <div class="metric-icon" :style="{ background: metric.bgColor }">
           <el-icon :size="20" :color="metric.color">
@@ -85,14 +87,14 @@
       </div>
     </div>
 
-    <!-- 算法信息 -->
-    <div class="algo-info" v-if="result.details">
+    <!-- 算法信息（识别模型为 M2SFE，可与后端 details 合并展示） -->
+    <div class="algo-info">
       <h4 class="section-title">
         <el-icon><Cpu /></el-icon>
         算法信息
       </h4>
       <div class="info-grid">
-        <div class="info-item" v-for="(value, key) in result.details" :key="key">
+        <div class="info-item" v-for="(value, key) in displayDetails" :key="key">
           <span class="info-key">{{ formatKey(key) }}</span>
           <span class="info-val">{{ value }}</span>
         </div>
@@ -116,85 +118,98 @@ const props = defineProps({
 const probChartRef = ref(null)
 let probChart = null
 
-// 调制类型映射（与后端模型输出顺序一致）
+// 调制类型映射（与 M2SFE / 后端 11 类输出顺序一致）
 const modulationTypes = [
   '8PSK', 'AM-DSB', 'AM-SSB', 'BPSK', 'CPFSK', 'GFSK',
   'PAM4', 'QAM16', 'QAM64', 'QPSK', 'WBFM'
 ]
 
-// 处理概率数据
-const probData = computed(() => {
-  if (!props.result?.probs || !Array.isArray(props.result.probs)) {
-    // 如果没有概率数组，基于confidence生成模拟分布（仅用于演示）
-    return generateMockProbs(props.result?.modulationType, props.result?.confidence || 0.9)
-  }
+const EXPECTED_PROB_LEN = modulationTypes.length
 
-  // probs 可能是对象数组或直接数组
-  let probs = props.result.probs
-  if (probs.length > 0 && probs[0].prob) {
-    // 如果是 {prob: [...]} 的嵌套结构（根据 eval_result.json）
+/** 从后端字段解析长度为 11 的概率数组；失败返回 null（不使用前端模拟） */
+const extractBackendProbArray = (raw) => {
+  if (raw == null) return null
+  let probs = raw
+  if (typeof probs === 'string') {
+    try {
+      probs = JSON.parse(probs)
+    } catch {
+      return null
+    }
+  }
+  if (!Array.isArray(probs) || probs.length === 0) return null
+
+  if (probs[0] && typeof probs[0] === 'object' && Array.isArray(probs[0].prob)) {
     probs = probs[0].prob
+  } else if (typeof probs === 'object' && !Array.isArray(probs) && Array.isArray(probs.prob)) {
+    probs = probs.prob
   }
 
+  if (!Array.isArray(probs)) return null
+  const nums = probs.map(p => Number(p)).filter(n => !Number.isNaN(n))
+  if (nums.length !== EXPECTED_PROB_LEN) return null
+  return nums
+}
+
+const probData = computed(() => {
+  const arr = extractBackendProbArray(props.result?.probs)
+  if (!arr) return []
   return modulationTypes.map((type, idx) => ({
-    type: type,
-    prob: probs[idx] || 0,
-    idx: idx
+    type,
+    prob: Math.max(0, Math.min(1, arr[idx])),
+    idx
   }))
 })
 
-// 生成模拟概率（当后端未返回完整分布时）
-const generateMockProbs = (predictedType, confidence) => {
-  const base = 1 - confidence
-  const noise = base / 10
+const hasBackendProbs = computed(() => probData.value.length === EXPECTED_PROB_LEN)
 
-  return modulationTypes.map(type => {
-    if (type === predictedType) return { type, prob: confidence, idx: modulationTypes.indexOf(type) }
-    // 为其他类型分配随机小概率
-    return {
-      type,
-      prob: (Math.random() * noise) + 0.001,
-      idx: modulationTypes.indexOf(type)
-    }
-  })
-}
+const displayDetails = computed(() => {
+  const d = props.result?.details && typeof props.result.details === 'object'
+    ? { ...props.result.details }
+    : {}
+  if (!d.algorithm) d.algorithm = 'M2SFE'
+  return d
+})
 
 // 排序后的概率（降序）
 const sortedProbs = computed(() => {
   return [...probData.value].sort((a, b) => b.prob - a.prob)
 })
 
-// 指标卡片
-const metrics = computed(() => [
-  {
-    icon: 'Star',
-    label: '最大置信度',
-    value: (Math.max(...probData.value.map(p => p.prob)) * 100).toFixed(2) + '%',
-    color: '#8FA3B5',
-    bgColor: 'rgba(143, 163, 181, 0.15)'
-  },
-  {
-    icon: 'TrendCharts',
-    label: '概率熵',
-    value: calculateEntropy(),
-    color: '#9CAF94',
-    bgColor: 'rgba(156, 175, 148, 0.15)'
-  },
-  {
-    icon: 'Warning',
-    label: '次高概率',
-    value: sortedProbs.value[1] ? (sortedProbs.value[1].prob * 100).toFixed(2) + '%' : '0%',
-    color: '#D4C4A8',
-    bgColor: 'rgba(212, 196, 168, 0.15)'
-  },
-  {
-    icon: 'Check',
-    label: '确定性',
-    value: calculateCertainty(),
-    color: '#C4A7A7',
-    bgColor: 'rgba(196, 167, 167, 0.15)'
-  }
-])
+// 指标卡片（依赖后端概率向量）
+const metrics = computed(() => {
+  if (!hasBackendProbs.value) return []
+  return [
+    {
+      icon: 'Star',
+      label: '最大置信度',
+      value: (Math.max(...probData.value.map(p => p.prob)) * 100).toFixed(2) + '%',
+      color: '#8FA3B5',
+      bgColor: 'rgba(143, 163, 181, 0.15)'
+    },
+    {
+      icon: 'TrendCharts',
+      label: '概率熵',
+      value: calculateEntropy(),
+      color: '#9CAF94',
+      bgColor: 'rgba(156, 175, 148, 0.15)'
+    },
+    {
+      icon: 'Warning',
+      label: '次高概率',
+      value: sortedProbs.value[1] ? (sortedProbs.value[1].prob * 100).toFixed(2) + '%' : '0%',
+      color: '#D4C4A8',
+      bgColor: 'rgba(212, 196, 168, 0.15)'
+    },
+    {
+      icon: 'Check',
+      label: '确定性',
+      value: calculateCertainty(),
+      color: '#C4A7A7',
+      bgColor: 'rgba(196, 167, 167, 0.15)'
+    }
+  ]
+})
 
 const calculateEntropy = () => {
   const probs = probData.value.map(p => p.prob)
@@ -217,13 +232,13 @@ const getModulationClass = (type) => {
     '8PSK': 'psk8',
     '16QAM': 'qam16',
     '64QAM': 'qam64',
-    'AM-DSB': 'am',
-    'AM-SSB': 'am',
+    'AM-DSB': 'am-dsb',
+    'AM-SSB': 'am-ssb',
     FM: 'fm',
-    WBFM: 'fm',
+    WBFM: 'wbfm',
     BPSK: 'bpsk',
-    GFSK: 'fsk',
-    CPFSK: 'fsk'
+    GFSK: 'gfsk',
+    CPFSK: 'cpfsk'
   }
   return classes[type] || 'default'
 }
@@ -247,7 +262,13 @@ const formatDateTime = (str) => {
 }
 
 const formatKey = (key) => {
-  const map = { algorithm: '识别算法', version: '模型版本', threshold: '置信阈值' }
+  const map = {
+    algorithm: '识别算法',
+    version: '模型版本',
+    threshold: '置信阈值',
+    frameIndex: '帧序号',
+    totalFrames: '总帧数'
+  }
   return map[key] || key
 }
 
@@ -261,14 +282,18 @@ const initChart = () => {
 const updateChart = () => {
   if (!probChart) return
 
-  const data = sortedProbs.value.slice(0, 6) // 只展示前6个
+  const data = sortedProbs.value.slice(0, 6)
+  if (data.length === 0) {
+    probChart.clear()
+    return
+  }
 
   const option = {
     backgroundColor: 'transparent',
     grid: { left: '3%', right: '4%', bottom: '3%', top: '10%', containLabel: true },
     xAxis: {
       type: 'value',
-      max: 1,
+      max: 100,
       axisLabel: { formatter: '{value}%', color: '#8B8680' },
       splitLine: { lineStyle: { color: 'rgba(0,0,0,0.03)' } }
     },
@@ -282,7 +307,7 @@ const updateChart = () => {
     series: [{
       type: 'bar',
       data: data.map(d => ({
-        value: (d.prob * 100).toFixed(2),
+        value: Number((d.prob * 100).toFixed(2)),
         itemStyle: {
           color: d.type === props.result.modulationType ? '#8FA3B5' : '#E5E2DE',
           borderRadius: [0, 4, 4, 0]
@@ -303,11 +328,27 @@ const updateChart = () => {
 }
 
 watch(() => props.result, () => {
-  nextTick(() => updateChart())
+  nextTick(() => {
+    if (!probChartRef.value) return
+    if (!probChart) initChart()
+    else updateChart()
+  })
 }, { deep: true })
 
+watch(hasBackendProbs, (ok) => {
+  nextTick(() => {
+    if (ok && !probChart && probChartRef.value) initChart()
+    else if (ok && probChart) updateChart()
+    else if (!ok && probChart) {
+      probChart.clear()
+    }
+  })
+})
+
 onMounted(() => {
-  nextTick(() => initChart())
+  nextTick(() => {
+    if (hasBackendProbs.value) initChart()
+  })
   window.addEventListener('resize', () => probChart?.resize())
 })
 

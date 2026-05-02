@@ -90,13 +90,16 @@
       </el-table>
 
       <el-dialog
-      v-model="detailVisible"
-      title="识别结果详情"
-      width="700px"
-      destroy-on-close
-    >
-      <ResultDetail v-if="selectedResult" :result="selectedResult" />
-    </el-dialog>
+        v-model="detailVisible"
+        title="识别结果详情"
+        width="700px"
+        align-center
+        append-to-body
+        destroy-on-close
+        class="result-detail-dialog"
+      >
+        <ResultDetail v-if="selectedResult" :result="selectedResult" />
+      </el-dialog>
       <!-- 空状态提示 -->
       <div v-if="!loading && results.length === 0" class="empty-state">
         <el-empty description="暂无识别记录">
@@ -225,5 +228,28 @@ onMounted(() => {
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
+}
+</style>
+
+<!-- teleport 到 body：仅在弹窗内部滚动，不改动遮罩层，避免无法点击 -->
+<style>
+.result-detail-dialog.el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  margin: 0 auto !important;
+  max-width: min(700px, calc(100vw - 32px));
+}
+
+.result-detail-dialog .el-dialog__header {
+  flex-shrink: 0;
+}
+
+.result-detail-dialog .el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 </style>

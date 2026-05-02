@@ -19,6 +19,25 @@
       </div>
     </div>
 
+    <!-- 功能卡片 -->
+    <div class="feature-grid">
+      <div
+        v-for="(feature, index) in features"
+        :key="index"
+        class="glass-card feature-card"
+        :class="index < 2 ? 'fly-from-left' : 'fly-from-right'"
+        :style="{ animationDelay: `${0.2 + index * 0.1}s` }"
+        @click="$router.push(feature.path)"
+      >
+        <div class="feature-icon" :style="{ background: feature.gradient, color: 'white' }">
+          <el-icon :size="28"><component :is="feature.icon" /></el-icon>
+        </div>
+        <h3>{{ feature.title }}</h3>
+        <p>{{ feature.desc }}</p>
+        <span class="feature-tag">{{ feature.tag }}</span>
+      </div>
+    </div>
+
     <!-- 统计卡片 - 毛玻璃效果 -->
     <div class="stats-grid">
       <div
@@ -44,25 +63,6 @@
             <span class="trend-label">vs 上周</span>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- 功能卡片 -->
-    <div class="feature-grid">
-      <div
-        v-for="(feature, index) in features"
-        :key="index"
-        class="glass-card feature-card"
-        :class="index < 2 ? 'fly-from-left' : 'fly-from-right'"
-        :style="{ animationDelay: `${0.2 + index * 0.1}s` }"
-        @click="$router.push(feature.path)"
-      >
-        <div class="feature-icon" :style="{ background: feature.gradient, color: 'white' }">
-          <el-icon :size="28"><component :is="feature.icon" /></el-icon>
-        </div>
-        <h3>{{ feature.title }}</h3>
-        <p>{{ feature.desc }}</p>
-        <span class="feature-tag">{{ feature.tag }}</span>
       </div>
     </div>
 
@@ -310,6 +310,10 @@ const updateChart = () => {
   })
 }
 
+const showBatchDialog = () => {
+  ElMessage.info({ message: '批量处理请前往「信号上传」页选择多条记录后操作', plain: true })
+}
+
 // 查看结果详情
 const viewResultDetail = (item) => {
   router.push({
@@ -318,22 +322,9 @@ const viewResultDetail = (item) => {
   })
 }
 
-// 刷新数据
+// 与全局信号状态同步：拉取后由 store 持有，本页计算属性自动跟上
 const refreshData = async () => {
-  // 并行获取两个数据源
-  const [signalsRes, resultsRes] = await Promise.all([
-    api.signal.getAllSignals(),
-    api.signal.getAllResults()
-  ])
-
-  if (signalsRes.code === 200) {
-    uploadedSignals.value = signalsRes.data
-  }
-  if (resultsRes.code === 200) {
-    processingResults.value = resultsRes.data
-  }
-
-  // 更新图表
+  await Promise.all([signalStore.fetchSignals(), signalStore.fetchResults()])
   nextTick(() => updateChart())
 }
 
